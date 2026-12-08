@@ -1,6 +1,6 @@
 # === Configuration File Guide ===
 
-model_name: test       # Name of the dataset to be evaluated.
+model_name: test       # Unused. evaluate.py derives the run name from data.val_base; kept for compatibility.
                        # If using our example data, please set this to "test" (not "test_dataset").
 
 data:
