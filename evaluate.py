@@ -22,7 +22,7 @@ def parse_args():
     parser.add_argument(
         "--config_path", 
         type=str, default="", 
-        help="Path to config JSON that defines per-dimension settings"
+        help="Path to the YAML config that defines per-dimension settings (see config.yaml)"
         )
 
     parser.add_argument(

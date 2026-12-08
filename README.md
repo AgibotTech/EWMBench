@@ -175,7 +175,7 @@ gt_dataset/
 2. To run evaluation tasks:
 
 ```
-python evaluate.py --dimension 'semantics' 'trajectory_consistency' --config ./config.yaml
+python evaluate.py --dimension 'semantics' 'trajectory_consistency' --config_path ./config.yaml
 ```
 
 Available dimensions include:
@@ -184,6 +184,10 @@ Available dimensions include:
 * `scene_consistency`
 * `trajectory_consistency`
 * `semantics`
+* `psnr` and `ssim` (passed together; evaluated as the single `psnr_ssim` dimension)
+
+`evaluate.py` takes `--config_path`; `--config` only works because argparse accepts
+unambiguous prefixes, and stops working as soon as another `--config_*` flag exists.
 
 ---
 
