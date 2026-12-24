@@ -114,17 +114,18 @@ def HAUSDORFF(traj_pred, traj_gt, invaild_pred_trajs, invalid_gt_trajs):
             print("Invalid gt trajectory encountered at index {}".format(i))
             continue
         gt_max_distance = farthest_distance(traj_gt[:, i])
-        gt_max_distance_list.append(gt_max_distance)
+        gt_max_distance_list.append((i, gt_max_distance))
     assert len(gt_max_distance_list)>=1, "All GT trajectory invalid!"
 
-    max_distance_index, max_distance_traj = max(enumerate(gt_max_distance_list), key=lambda x: x[1])
+    # The prediction and both validity masks still use the original column indices.
+    max_distance_index, _ = max(gt_max_distance_list, key=lambda pair: pair[1])
     
     if invaild_pred_trajs[max_distance_index]:
         hs = 0
     else:
         hi = hausdorff_distance(traj_pred[:,max_distance_index],traj_gt[:,max_distance_index])
 
-        hs = 1/hi
+        hs = 1 / hi if hi else math.inf
     
     return hs, max_distance_index
 
@@ -185,14 +186,19 @@ def DYNAMICS(traj_pred,traj_gt,invaild_pred_trajs,invalid_gt_trajs,max_distance_
 
     return score
 
-from scipy.spatial import ConvexHull
+from scipy.spatial import ConvexHull, QhullError
 
 def farthest_distance(points):
 
     if len(points) < 2:
         return 0.0
     
-    hull = ConvexHull(points)
+    try:
+        hull = ConvexHull(points)
+    except QhullError:
+        # Stationary and straight tracks have no 2D hull. Their endpoints
+        # span the full coordinate range along each axis.
+        return np.linalg.norm(np.ptp(points, axis=0))
     hull_points = points[hull.vertices]
     
 
@@ -210,7 +216,9 @@ def farthest_distance(points):
 
                 cross = (pts[j,0]-pts[i,0])*(pts[next_k,1]-pts[k,1]) - \
                         (pts[j,1]-pts[i,1])*(pts[next_k,0]-pts[k,0])
-                if cross < 0:
+                # ConvexHull returns 2D vertices in counterclockwise order.
+                # Advance while the next vertex increases the triangle area.
+                if cross > 0:
                     k = next_k
                 else:
                     break
@@ -240,7 +248,7 @@ def NDTW(traj_pred,traj_gt,invaild_pred_trajs,invalid_gt_trajs,max_distance_inde
         di,pi = dtw_distance(traj_pred[:,max_distance_index],traj_gt[:,max_distance_index])
         di = di/len(pi)
 
-        ds = 1/di
+        ds = 1 / di if di else math.inf
     return ds
 
 
