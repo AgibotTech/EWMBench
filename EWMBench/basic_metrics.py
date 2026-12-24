@@ -1,4 +1,4 @@
-import glob
+from pathlib import Path
 import os
 import numpy as np
 from skimage.metrics import peak_signal_noise_ratio, structural_similarity
@@ -9,6 +9,19 @@ from tqdm import tqdm
 
 def cal_ssim(gt_img, pd_img):
     return structural_similarity(gt_img, pd_img, channel_axis=-1)
+
+
+def _frame_paths(folder):
+    frames = {}
+    for path in Path(folder).glob("frame_*"):
+        if path.suffix.lower() not in {".png", ".jpg", ".jpeg"} or not path.is_file():
+            continue
+        if path.stem in frames:
+            raise ValueError(f"Duplicate frame {path.stem} in {folder}")
+        frames[path.stem] = path
+    if not frames:
+        raise ValueError(f"No frames found in {folder}")
+    return frames
 
 
 def compute_basic_metrics(gt_path, pd_path, metric_names=["psnr", "ssim"]):
@@ -35,23 +48,21 @@ def compute_basic_metrics(gt_path, pd_path, metric_names=["psnr", "ssim"]):
             for _ in metric_names:
                 res[_][task_id][episode_id] = {}
 
-            gt_image_list = glob.glob(os.path.join(gt_path, task_id, episode_id, "video", "frame_*.png"))
-            gt_image_list.sort()
-            n_frames = len(gt_image_list)
+            reference = _frame_paths(os.path.join(gt_path, task_id, episode_id, "video"))
+            n_frames = len(reference)
 
             gid_list = sorted(os.listdir(os.path.join(task_path, episode_id)))
             for gid in gid_list:
-                pd_image_list = glob.glob(os.path.join(task_path, episode_id, gid, "video", "frame_*.png"))
-                pd_image_list += glob.glob(os.path.join(task_path, episode_id, gid, "video", "frame_*.jpg"))
-                pd_image_list.sort()
-                try:
-                    assert(len(pd_image_list) == n_frames)
-                except:
-                    print(len(pd_image_list), n_frames)
+                folder = os.path.join(task_path, episode_id, gid, "video")
+                predicted = _frame_paths(folder)
+                if predicted.keys() != reference.keys():
+                    mismatch = min(predicted.keys() ^ reference.keys())
+                    raise ValueError(f"Unpaired frame {mismatch} for {folder}")
                 cur_metrics = dict()
-                for pd_img, gt_img in zip(pd_image_list, gt_image_list):
-                    pd_img = np.asanyarray(Image.open(pd_img))
-                    gt_img = np.asanyarray(Image.open(gt_img))
+                for name in sorted(reference):
+                    with Image.open(predicted[name]) as pred, Image.open(reference[name]) as ref:
+                        pd_img = np.asanyarray(pred)
+                        gt_img = np.asanyarray(ref)
                     if pd_img.shape != gt_img.shape:
                         pd_img = cv2.resize(pd_img, dsize=tuple(gt_img.shape[:2][::-1]), interpolation=cv2.INTER_CUBIC)
                     for _ in metric_names:
