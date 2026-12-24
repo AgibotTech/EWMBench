@@ -10,8 +10,6 @@ from torchmetrics.multimodal.clip_score import CLIPScore
 
 device = "cuda" if torch.cuda.is_available() else "cpu"
 
-results_list = {}
-
 def get_metric_eval(metric_type, clip_model_path, bleu_n_gram=4):
  
     # Sentence Metrics
@@ -74,36 +72,26 @@ def compute_metric_scores(semantics_model,metric_type, list_gen_strings, list_gt
     scores = [run_metric_eval(metric, gen_strings, gt_strings, metric_type) for gen_strings, gt_strings in tqdm(list(zip(list_gen_strings, list_gt_strings)), desc="Compute metric scores")]
     return scores
 
-def evaluate_run(semantics_model,eval_config, dt_json, gt_json):
+def evaluate_run(semantics_model, eval_config, dt_json, gt_json, results_list=None):
+    if results_list is None:
+        results_list = {}
 
     metric_type = eval_config["metric_type"]
     key = eval_config["key"]
     bleu_n_gram = eval_config.get("bleu_n_gram", 4)
     
-    dt_dasset_name = os.path.basename(dt_json).split("_dataset")[0]
-    # Load generated and ground-truth strings
     gen_idxs, gen_strings = get_strings(dt_json, key)
     gt_idxs, gt_strings = get_strings(gt_json, key)
-    expanded_gt_strings =[]
-    expanded_gt_idxs = [] 
-    
-    for gen_id, gen_string in zip(gen_idxs, gen_strings):
-        # task_id, eps_id, trail_num = gen_id.split("_dataset_")[-1].rsplit("_")
-        task_eps_trail = gen_id.split("_dataset_")[-1].split("_")
-        task_id = task_eps_trail[0]
-        trail_num = task_eps_trail[-1]
-        if len(task_eps_trail)==3:
-            eps_id = task_eps_trail[1]
-        else:
-            eps_id = "_".join(task_eps_trail[1:-1])
+    sample_ids = []
+    references = []
+    for gen_id in gen_idxs:
+        parts = gen_id.split("_dataset_")[-1].split("_")
+        task_id, episode_id, trial_id = parts[0], "_".join(parts[1:-1]), parts[-1]
+        sample_ids.append((task_id, episode_id, trial_id))
+        gt_idx = f"gt_dataset_{task_id}_{episode_id}"
+        references.append(gt_strings[gt_idxs.index(gt_idx)])
 
-        gt_idx = f"gt_dataset_{task_id}_{eps_id}"
-        gt_string = gt_strings[gt_idxs.index(gt_idx)]
-        expanded_gt_strings.append(gt_string)
-        expanded_gt_idxs.append(gt_idx)
-      
-    gt_strings = expanded_gt_strings
-    
+    gt_strings = references
     assert len(gen_strings) == len(gt_strings), "Number of generated and ground-truth strings do not match"
     print(f"the number of generated strings: {len(gen_strings)}")
     # Compute metric scores
@@ -112,11 +100,7 @@ def evaluate_run(semantics_model,eval_config, dt_json, gt_json):
     # Save scores to file
     scores_list = [np.around(score, decimals=6).tolist() for score in scores]
 
-    for idx, gen_idx in enumerate(gen_idxs):
-        parts = gen_idx.split('_')
-        task_id = parts[-3]
-        episode_id = parts[-2]
-        gid = parts[-1]
+    for idx, (task_id, episode_id, gid) in enumerate(sample_ids):
 
         if task_id not in results_list:
             results_list[task_id] = {}
@@ -132,7 +116,7 @@ def evaluate_run(semantics_model,eval_config, dt_json, gt_json):
     return scores
 
 
-def evaluate_runs_single_config(eval_config, json_path, gt_json, semantics_model):
+def evaluate_runs_single_config(eval_config, json_path, gt_json, semantics_model, results_list=None):
 
 
     assert gt_json is not None, "Ground-truth JSON not found"
@@ -141,7 +125,7 @@ def evaluate_runs_single_config(eval_config, json_path, gt_json, semantics_model
 
     if json_path != gt_json:
         dt_dataset_name = os.path.basename(json_path).split("_dataset")[0]
-        scores = evaluate_run(semantics_model,eval_config, json_path, gt_json)
+        scores = evaluate_run(semantics_model, eval_config, json_path, gt_json, results_list)
         avg_score = np.mean(scores)
         print(f"{dt_dataset_name}: {avg_score:.6f}")
         scores_list[dt_dataset_name] = float(avg_score)
@@ -150,14 +134,16 @@ def evaluate_runs_single_config(eval_config, json_path, gt_json, semantics_model
 
 
 
-def evaluate_runs_configs(eval_configs, json_path, gt_path, semantics_model):
+def evaluate_runs_configs(eval_configs, json_path, gt_path, semantics_model, results_list=None):
     eval_results = {}
     for eval_config in tqdm(eval_configs, desc="Eval different configs"):
         exp_name = eval_config["metric_type"]
         if "bleu_n_gram" in eval_config:
             exp_name += f"_ngram{eval_config['bleu_n_gram']}"
         print(f"Evaluating {exp_name}...")
-        scores_list = evaluate_runs_single_config(eval_config, json_path, gt_path, semantics_model)
+        scores_list = evaluate_runs_single_config(
+            eval_config, json_path, gt_path, semantics_model, results_list
+        )
         print(f"Scores: {scores_list}")
         eval_results[exp_name] = scores_list
     return eval_results
@@ -178,5 +164,6 @@ def compute_semantics(json_path, gt_path,semantics_model):
     
 
         
-    results = evaluate_runs_configs(eval_configs, json_path, gt_path, semantics_model)
+    results_list = {}
+    evaluate_runs_configs(eval_configs, json_path, gt_path, semantics_model, results_list)
     return results_list
