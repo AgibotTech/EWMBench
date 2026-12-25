@@ -118,7 +118,7 @@ class EmbodiedWorldModelBenchmark(object):
                 try:
                     gid_contents = gid.split("_dataset_")[-1].split("_")
                     task_id = gid_contents[0]
-                    trail_id = gid_contents[-1]
+                    trial_id = gid_contents[-1]
                     if len(gid_contents)==3:
                         episode_id = gid_contents[1]
                     else:
