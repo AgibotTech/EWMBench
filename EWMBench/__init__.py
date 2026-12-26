@@ -149,9 +149,9 @@ class EmbodiedWorldModelBenchmark(object):
         for task_id, episode_id, trial_id in sorted(all_triplets):
             
             row = {
-                "task_id": int(task_id),
+                "task_id": task_id,
                 "episode_id": episode_id,
-                "trial_id": int(trial_id)
+                "trial_id": trial_id
             }
 
             if "semantics" in data:
@@ -165,17 +165,13 @@ class EmbodiedWorldModelBenchmark(object):
                     all_fields.add("CLIPScore")
                     metrics["CLIPScore"].append(sem["CLIPScore"])
 
-            if "psnr" in data:
-                res = data["psnr"].get(task_id, {}).get(episode_id, {}).get(trial_id, {})
-                row["psnr"] = res
-                all_fields.add("psnr")
-                metrics["psnr"].append(res)
-
-            if "ssim" in data:
-                res = data["ssim"].get(task_id, {}).get(episode_id, {}).get(trial_id, {})
-                row["ssim"] = res
-                all_fields.add("ssim")
-                metrics["ssim"].append(res)
+            # A trial from another dimension may have no frame scores.
+            for metric in ("psnr", "ssim"):
+                score = data.get(metric, {}).get(task_id, {}).get(episode_id, {}).get(trial_id)
+                if score is not None:
+                    row[metric] = score
+                    all_fields.add(metric)
+                    metrics[metric].append(score)
 
 
             if "trajectory_consistency" in data:
