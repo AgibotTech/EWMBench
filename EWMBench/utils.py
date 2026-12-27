@@ -108,30 +108,25 @@ def get_frame_indices(num_frames, vlen, sample='rand', fix_start=None, input_fps
 
 
 def load_video(video_path, square_resize = None,data_transform=None, num_frames=None, return_tensor=True, width=None, height=None):
-
-
-    file_list = sorted(os.listdir(video_path))
-    img_files = [f for f in file_list if f.endswith(('.jpg', '.jpeg', '.png'))]
-
-    
-    if len(img_files)>=1:
-        frames = []
-        img_files = sorted(img_files)
-        for fname in img_files:
-            img = Image.open(os.path.join(video_path, fname))
-            img = img.convert('RGB')
-            img = np.array(img).astype(np.uint8)
-            frames.append(img)
-        buffer = np.array(frames).astype(np.uint8)
-    else:
+    img_files = sorted(
+        name for name in os.listdir(video_path)
+        if name.lower().endswith(('.jpg', '.jpeg', '.png'))
+    )
+    if not img_files:
         raise NotImplementedError
-    frames = buffer
-    if num_frames and not video_path.endswith('.mp4'):
-        frame_indices = get_frame_indices(
-        num_frames, len(frames), sample="middle"
-        )
-        frames = frames[frame_indices]
-    
+
+    indices = range(len(img_files))
+    if num_frames and not os.fspath(video_path).endswith('.mp4'):
+        indices = get_frame_indices(num_frames, len(img_files), sample="middle")
+
+    # Short sequences repeat the final index. Decode each requested frame once.
+    decoded = {}
+    for index in indices:
+        if index not in decoded:
+            with Image.open(os.path.join(video_path, img_files[index])) as img:
+                decoded[index] = np.asarray(img.convert('RGB'), dtype=np.uint8)
+    frames = np.stack([decoded[index] for index in indices])
+
     if data_transform:
         frames = data_transform(frames)
     elif return_tensor:
