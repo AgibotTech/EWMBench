@@ -45,6 +45,9 @@ def scene_consistency(model, video_list, device):
         video_sim = 0.0
 
         images = load_video(video_path)
+        if len(images) < 2:
+            logging.warning("Skipping scene consistency for %s: need at least two frames", video_path)
+            continue
         B, C, H, W = images.shape
         max_side = max(H, W)
         pad_top = (max_side - H) // 2
@@ -79,8 +82,8 @@ def scene_consistency(model, video_list, device):
 
         sim += video_sim
         video_results.append({'video_path': video_path, 'video_results': sim_per_images})
-    # sim_per_video = sim / (len(video_list) - 1)
-    sim_per_frame = sim / cnt
+    # An empty rank still needs to participate in the gather.
+    sim_per_frame = sim / cnt if cnt else None
     return sim_per_frame, video_results
 
 def compute_scene_consistency(json_dir, submodules_list, **kwargs):
@@ -120,5 +123,8 @@ def compute_scene_consistency(json_dir, submodules_list, **kwargs):
     all_results, video_results = scene_consistency(dino_model, video_list, device)
     if get_world_size() > 1:
         video_results = gather_list_of_dict(video_results)
-        all_results = sum([d['video_results'] for d in video_results]) / len(video_results)
+        all_results = (
+            sum(d['video_results'] for d in video_results) / len(video_results)
+            if video_results else None
+        )
     return all_results, video_results
