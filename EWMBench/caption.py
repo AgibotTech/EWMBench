@@ -18,7 +18,7 @@ from EWMBench.utils import load_dimension_info
 import time
 import json
 import json_repair
-from pathlib import Path
+from pathlib import PureWindowsPath
 
 
 def inference(model, processor ,video_path, prompt, max_new_tokens=2048, total_pixels=20480 * 28 * 28, min_pixels=16 * 28 * 28):
@@ -131,13 +131,13 @@ def caption_reference(
                 print(f"Error: {str(e)}")
                 response = "Error: " + str(e)
 
-            parts = mp4_file.split('/')
+            parts = PureWindowsPath(mp4_file).parts
             model_dataset = f"{model_name}_dataset"
             try:
                 start_index = parts.index(model_dataset)+1
-                video_index = parts.index('video')
+                video_index = parts.index('video', start_index)
                 selected_parts = parts[start_index:video_index]
-                mp4_file_name = "_".join([model_dataset] + selected_parts)
+                mp4_file_name = "_".join([model_dataset, *selected_parts])
             except ValueError:
                 mp4_file_name = "error_in_filename_construction"
 
