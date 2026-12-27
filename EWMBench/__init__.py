@@ -4,7 +4,7 @@ from .utils import init_submodules, save_json
 import EWMBench
 import importlib
 from itertools import chain
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 import importlib.util
 import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
@@ -105,7 +105,7 @@ class EmbodiedWorldModelBenchmark(object):
                 # match = re.search(r'/(\d+)/(\d+)/(\d+)/video$', entry["video_path"])
                 # if match:
                 try:
-                    task_id, episode_id, trial_id = entry["video_path"].split("/")[-4], entry["video_path"].split("/")[-3], entry["video_path"].split("/")[-2]
+                    task_id, episode_id, trial_id = PureWindowsPath(entry["video_path"]).parts[-4:-1]
                     # task_id, episode_id, trial_id = match.groups()
                     scene_dict[(task_id, episode_id, trial_id)] = entry["video_results"]
                     all_triplets.add((task_id, episode_id, trial_id))

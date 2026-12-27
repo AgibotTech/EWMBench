@@ -11,6 +11,7 @@ from EWMBench.utils import load_video, load_dimension_info, clip_transform_nocro
 from tqdm import tqdm
 import torchvision.transforms.functional as TF
 from itertools import combinations
+from pathlib import PureWindowsPath
 
 
 from .distributed import (
@@ -59,11 +60,7 @@ def diversity(clip_model, preprocess, video_list, device):
     image_transform = clip_transform_nocrop(224)
 
     for video_path in tqdm(video_list, disable=get_rank() > 0):
-        parts = video_path.split('/')
-        task_id = parts[-4]
-
-        episode_id = parts[-3]
-        gid = parts[-2]
+        task_id, episode_id, gid = PureWindowsPath(video_path).parts[-4:-1]
 
         if task_id not in results:
             results[task_id] = {}
