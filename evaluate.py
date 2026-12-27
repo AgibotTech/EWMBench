@@ -54,8 +54,7 @@ def main():
     save_path = config['save_path']
     data_base = config['data']['val_base']
     gt_path = config['data']['gt_path']
-    # data_name = config['model_name']
-    data_name = os.path.basename(data_base).replace("_dataset", "")
+    data_name = os.path.basename(os.path.normpath(data_base)).removesuffix("_dataset")
 
 
     kwargs = {}
